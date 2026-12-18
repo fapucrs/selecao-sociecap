@@ -416,18 +416,28 @@ var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxn4HVoC6vb_ZNw-Ank9PRTH
     var resumo = texto(dados);
 
     var salvar = new Promise(function (res) {
-      var ctrl = ('AbortController' in window) ? new AbortController() : null;
-      var t = setTimeout(function () { if (ctrl) ctrl.abort(); res(false); }, 25000);
+      var pronto = false;
+      var t = setTimeout(function () { if (!pronto) { pronto = true; res(false); } }, 25000);
+      function terminar(valor) {
+        if (pronto) return;
+        pronto = true;
+        clearTimeout(t);
+        res(valor);
+      }
       try {
         fetch(ENDPOINT, {
           method: 'POST',
-          mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(dados),
-          signal: ctrl ? ctrl.signal : undefined
-        }).then(function () { clearTimeout(t); res(true); })
-          .catch(function () { clearTimeout(t); res(false); });
-      } catch (err) { clearTimeout(t); res(false); }
+          body: JSON.stringify(dados)
+        })
+          .then(function (r) { return r.text(); })
+          .then(function (txt) {
+            var ok = false;
+            try { ok = !!JSON.parse(txt).ok; } catch (e) { ok = false; }
+            terminar(ok);
+          })
+          .catch(function () { terminar(false); });
+      } catch (err) { terminar(false); }
     });
 
     salvar.then(function (ok) {
